@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meesho RecSys | MLOps Dashboard</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Vue 3 -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .fade-enter-active, .fade-leave-active { transition: opacity 0.5s ease; }
+        .fade-enter-from, .fade-leave-to { opacity: 0; }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 h-screen flex overflow-hidden">
+
+    <div id="app" class="flex w-full h-full">
+
+        <!-- LEFT SIDEBAR: User Context -->
+        <aside class="w-64 bg-gray-800 border-r border-gray-700 flex flex-col">
+            <div class="p-6 border-b border-gray-700">
+                <h1 class="text-xl font-bold text-pink-500 flex items-center gap-2">
+                    <i class="ph ph-shopping-bag"></i> RecSys Live
+                </h1>
+                <p class="text-xs text-gray-400 mt-1">Real-time MLOps Demo</p>
+            </div>
+
+            <div class="p-6 flex-1">
+                <label class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Active User</label>
+                <div class="mt-3 flex flex-col gap-2">
+                    <button 
+                        v-for="user in userProfiles" 
+                        :key="user.id"
+                        @click="switchUser(user.id)"
+                        :class="userId === user.id ? 'bg-pink-600 text-white' : 'bg-gray-700 text-gray-300 hover:bg-gray-600'"
+                        class="px-4 py-3 rounded-lg text-sm font-medium transition-all">
+                        <div class="flex items-center justify-between">
+                            <div class="text-left">
+                                <div class="font-bold">{{ user.name }}</div>
+                                <div class="text-xs opacity-75">{{ user.persona }}</div>
+                            </div>
+                            <i v-if="userId === user.id" class="ph ph-check-circle"></i>
+                        </div>
+                    </button>
+                </div>
+
+                <!-- Add New User Button -->
+                <button @click="createNewUser" class="mt-3 w-full px-4 py-2.5 bg-green-600 hover:bg-green-500 text-white rounded-lg text-sm font-medium transition-all flex items-center justify-center gap-2">
+                    <i class="ph ph-plus-circle"></i> Create New User
+                </button>
+
+                <div class="mt-8">
+                    <label class="text-xs font-semibold text-gray-400 uppercase tracking-wider">System Status</label>
+                    <div class="mt-3 space-y-3">
+                        <div class="flex items-center gap-2 text-sm">
+                            <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+                            API: Online
+                        </div>
+                        <div class="flex items-center gap-2 text-sm">
+                            <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+                            Kafka: Streaming
+                        </div>
+                        <div class="flex items-center gap-2 text-sm">
+                            <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+                            Feast/Redis: Connected
+                        </div>
+                        <div class="flex items-center gap-2 text-sm text-gray-400 mt-4 pt-4 border-t border-gray-700">
+                            <i class="ph ph-users"></i>
+                            {{ Object.keys(userProfiles).length }} Users Simulated
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- MAIN CONTENT: Shop & Recs -->
+        <main class="flex-1 flex flex-col relative overflow-y-auto">
+            <!-- Header -->
+            <header class="h-16 bg-gray-800 border-b border-gray-700 flex items-center justify-between px-8">
+                <h2 class="font-medium text-gray-200">Welcome, {{ userId }}</h2>
+                <div class="flex items-center gap-4">
+                    <button @click="fetchRecommendations" class="text-sm bg-gray-700 hover:bg-gray-600 px-3 py-1.5 rounded-md transition-colors flex items-center gap-2">
+                        <i class="ph ph-arrows-clockwise"></i> Refresh Recs
+                    </button>
+                </div>
+            </header>
+
+            <div class="p-8 grid grid-cols-12 gap-8">
+                
+                <!-- RECCOMMENDATIONS SECTION -->
+                <div class="col-span-8 space-y-8">
+                    
+                    <!-- Dynamic Recommendations -->
+                    <section>
+                        <h3 class="text-lg font-semibold mb-4 flex items-center gap-2">
+                            <i class="ph ph-sparkle text-yellow-400"></i> Recommended For You
+                        </h3>
+                        <div v-if="loading" class="h-48 flex items-center justify-center text-gray-500">
+                            Loading AI Predictions...
+                        </div>
+                        <div v-else class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div v-for="prod in recommendations" :key="prod.product_id" class="bg-gray-800 rounded-xl p-4 border border-gray-700 hover:border-pink-500 transition-all group relative">
+                                <div class="h-32 bg-gray-700 rounded-lg mb-3 flex items-center justify-center text-3xl">
+                                    {{ getIcon(prod.category) }}
+                                </div>
+                                <h4 class="font-medium text-gray-200 text-sm">{{ prod.name }}</h4>
+                                <p class="text-xs text-gray-400 mt-1">{{ prod.category }}</p>
+                                <div class="mt-3 flex items-center justify-between">
+                                    <span class="text-xs font-mono text-pink-400">Score: {{ prod.score }}</span>
+                                    <span v-if="prod.affinity" class="text-xs font-mono text-blue-400">Affinity: {{ prod.affinity }}</span>
+                                </div>
+                                <!-- Interaction Overlay -->
+                                <button @click="interact(prod)" class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center font-bold text-white tracking-wide">
+                                    CLICK TO VIEW
+                                </button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Catalog (To Generate Traffic) -->
+                    <section>
+                        <h3 class="text-lg font-semibold mb-4 text-gray-400">Browse Catalog (Generate Clickstream)</h3>
+                        <div class="grid grid-cols-5 gap-4">
+                            <button v-for="cat in ['Kurtas', 'Sarees', 'Electronics', 'Kitchen', 'Jewellery']" 
+                                @click="interact({product_id: 'gen_' + cat, category: cat})"
+                                class="h-20 bg-gray-800 border border-gray-700 rounded-lg hover:bg-gray-700 hover:border-gray-500 transition-all flex flex-col items-center justify-center gap-1">
+                                <span class="text-xl">{{ getIcon(cat) }}</span>
+                                <span class="text-xs font-medium text-gray-300">{{ cat }}</span>
+                            </button>
+                        </div>
+                    </section>
+
+                </div>
+
+                <!-- ANALYTICS PANEL (Right Side) -->
+                <div class="col-span-4 space-y-6">
+                    
+                    <!-- Feature Store View -->
+                    <div class="bg-gray-800 rounded-xl border border-gray-700 p-5 shadow-lg">
+                        <h4 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4 border-b border-gray-700 pb-2">
+                            Feast Feature Store (Redis)
+                        </h4>
+                        <div class="space-y-4">
+                            <div>
+                                <p class="text-xs text-gray-500 mb-1">Top Category Affinity</p>
+                                <div class="text-2xl font-bold text-white flex items-center gap-2">
+                                    {{ analytics.category_affinity || 'Unknown' }}
+                                    <span class="text-lg">{{ getIcon(analytics.category_affinity) }}</span>
+                                </div>
+                            </div>
+                            <div>
+                                <p class="text-xs text-gray-500 mb-1">Clicks (Last 30m)</p>
+                                <div class="w-full bg-gray-700 rounded-full h-2.5">
+                                    <div class="bg-blue-500 h-2.5 rounded-full transition-all duration-500" :style="`width: ${Math.min(analytics.clicks * 5, 100)}%`"></div>
+                                </div>
+                                <div class="text-right text-xs text-blue-400 mt-1">{{ analytics.clicks }} Clicks</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Performance Metrics -->
+                    <div class="bg-gray-800 rounded-xl border border-gray-700 p-5 shadow-lg">
+                        <h4 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4 border-b border-gray-700 pb-2">
+                            Inference Performance
+                        </h4>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="bg-gray-900 rounded-lg p-3 text-center">
+                                <p class="text-xs text-gray-500">Latency (P99)</p>
+                                <p class="text-xl font-mono text-green-400">{{ analytics.latency }}ms</p>
+                            </div>
+                            <div class="bg-gray-900 rounded-lg p-3 text-center">
+                                <p class="text-xs text-gray-500">Model Engine</p>
+                                <p class="text-xs font-bold text-yellow-500 mt-1">ONNX INT8</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Debug Log -->
+                    <div class="bg-black rounded-xl border border-gray-800 p-4 font-mono text-xs text-green-500 h-48 overflow-y-auto">
+                        <div v-for="(log, i) in logs" :key="i" class="mb-1">
+                            <span class="text-gray-500">[{{ log.time }}]</span> {{ log.msg }}
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const { createApp } = Vue
+
+        createApp({
+            data() {
+                return {
+                    userId: 'user_50',
+                    userProfiles: {
+                        'user_50': { id: 'user_50', name: 'Sarah', persona: 'Fashion Enthusiast' },
+                        'user_99': { id: 'user_99', name: 'Raj', persona: 'Tech Lover' },
+                        'user_25': { id: 'user_25', name: 'Priya', persona: 'Home Decor' }
+                    },
+                    nextUserId: 100,
+                    loading: false,
+                    recommendations: [],
+                    analytics: {
+                        category_affinity: 'Loading...',
+                        clicks: 0,
+                        latency: 0
+                    },
+                    logs: []
+                }
+            },
+            mounted() {
+                this.log("System Initialized");
+                this.fetchRecommendations();
+                
+                // Auto-refresh every 10 seconds to show live updates
+                setInterval(() => {
+                    if (!this.loading) {
+                        this.fetchRecommendations();
+                    }
+                }, 10000);
+            },
+            methods: {
+                getIcon(cat) {
+                    const icons = { 
+                        'Kurtas': '👕', 
+                        'Sarees': '👘', 
+                        'Electronics': '🎧', 
+                        'Kitchen': '🍳', 
+                        'Jewellery': '💎',
+                        'unknown': '❓' 
+                    };
+                    return icons[cat] || '📦';
+                },
+                log(msg) {
+                    const time = new Date().toLocaleTimeString().split(' ')[0];
+                    this.logs.unshift({ time, msg });
+                    if (this.logs.length > 30) this.logs.pop();
+                },
+                switchUser(userId) {
+                    this.userId = userId;
+                    this.log(`🔄 Switched to ${this.userProfiles[userId].name}`);
+                    this.fetchRecommendations();
+                },
+                createNewUser() {
+                    const newId = `user_${this.nextUserId}`;
+                    const personas = ['Cold Start User', 'New Shopper', 'Explorer', 'Bargain Hunter'];
+                    const names = ['Alex', 'Maya', 'Sam', 'Jordan', 'Casey'];
+                    
+                    this.userProfiles[newId] = {
+                        id: newId,
+                        name: names[Math.floor(Math.random() * names.length)],
+                        persona: personas[Math.floor(Math.random() * personas.length)]
+                    };
+                    
+                    this.nextUserId++;
+                    this.switchUser(newId);
+                    this.log(`✨ Created new user: ${newId}`);
+                },
+                async fetchRecommendations() {
+                    this.loading = true;
+                    try {
+                        const res = await fetch(`http://localhost:8000/recommend?user_id=${this.userId}`, { method: 'POST' });
+                        const data = await res.json();
+                        
+                        if (data.error) throw new Error(data.error);
+
+                        this.recommendations = data.recommended_products;
+                        this.analytics = {
+                            category_affinity: data.real_time_features.category_affinity,
+                            clicks: data.real_time_features.clicks_last_30m,
+                            latency: data.meta.latency_ms
+                        };
+                        this.log(`Recs updated for ${this.userId} (${data.meta.latency_ms}ms)`);
+                    } catch (e) {
+                        this.log(`Error: ${e.message}`);
+                    } finally {
+                        this.loading = false;
+                    }
+                },
+                async interact(product) {
+                    this.log(`🖱️ Clicked ${product.category}`);
+                    try {
+                        // 1. Send Click Event to Kafka via API
+                        await fetch(`http://localhost:8000/interact?user_id=${this.userId}&product_id=${product.product_id}&category=${product.category}`, { method: 'POST' });
+                        
+                        // 2. Wait a bit for Consumer to process (Fake latency for demo feel)
+                        this.log("⏳ Processing event via Kafka...");
+                        setTimeout(() => {
+                            this.fetchRecommendations();
+                        }, 1000);
+                        
+                    } catch (e) {
+                        this.log(`Interaction Failed: ${e.message}`);
+                    }
+                }
+            }
+        }).mount('#app')
+    </script>
+</body>
+</html>

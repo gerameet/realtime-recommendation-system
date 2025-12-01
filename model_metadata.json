@@ -1,0 +1,11 @@
+{
+  "timestamp": "2025-12-02T01:06:13.926805",
+  "epochs": 20,
+  "hidden_dim": 128,
+  "learning_rate": 0.001,
+  "final_train_loss": 0.4385872781276703,
+  "final_val_loss": 0.5510256886482239,
+  "best_val_loss": 0.5510256886482239,
+  "num_samples": 3000,
+  "model_architecture": "Two-Tower with Attention"
+}

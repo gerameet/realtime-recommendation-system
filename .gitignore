@@ -1,0 +1,64 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual Environment
+venv/
+env/
+ENV/
+.venv
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Logs
+*.log
+predictions.log
+
+# Model artifacts (optional - uncomment if you want to regenerate)
+# recommender_model.pth
+# recommender.onnx
+# recommender.quant.onnx
+# model_metadata.json
+
+# Data files (large datasets)
+*.parquet
+data/train.csv
+data/test.csv
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# Feast
+.feast/
+feature_repo/.feast/
+
+# Docker
+*.pid
+docker-compose.override.yml
+
+# Monitoring
+monitoring/grafana-data/
+
+# Temporary files
+*.tmp
+*.bak
+*.orig
+.cache/
+
+# OS
+Thumbs.db
+.DS_Store

@@ -1,0 +1,114 @@
+groups:
+  - name: recommendation_api_alerts
+    interval: 30s
+    rules:
+      # High Error Rate
+      - alert: HighErrorRate
+        expr: |
+          (
+            rate(request_count_total{status="error"}[5m]) 
+            / 
+            rate(request_count_total[5m])
+          ) * 100 > 5
+        for: 2m
+        labels:
+          severity: critical
+          component: ml-api
+        annotations:
+          summary: "High error rate detected"
+          description: "Error rate is {{ $value }}% for the last 5 minutes (threshold: 5%)"
+      
+      # High Latency P99
+      - alert: HighLatencyP99
+        expr: |
+          histogram_quantile(0.99, 
+            rate(request_latency_seconds_bucket[5m])
+          ) > 1.0
+        for: 3m
+        labels:
+          severity: warning
+          component: ml-api
+        annotations:
+          summary: "P99 latency is high"
+          description: "P99 request latency is {{ $value }}s (threshold: 1s)"
+      
+      # Feature Store Down
+      - alert: FeatureStoreDown
+        expr: |
+          rate(error_count_total{error_type="feast_error"}[5m]) > 0.1
+        for: 1m
+        labels:
+          severity: critical
+          component: feast
+        annotations:
+          summary: "Feature Store errors detected"
+          description: "Feast/Redis experiencing {{ $value }} errors/sec"
+      
+      # Low Cache Hit Rate
+      - alert: LowCacheHitRate
+        expr: |
+          (
+            rate(cache_hits_total[5m]) 
+            / 
+            (rate(cache_hits_total[5m]) + rate(cache_misses_total[5m]))
+          ) * 100 < 70
+        for: 10m
+        labels:
+          severity: warning
+          component: cache
+        annotations:
+          summary: "Cache hit rate is low"
+          description: "Cache hit rate is {{ $value }}% (threshold: 70%)"
+      
+      # Model Inference Slow
+      - alert: SlowModelInference
+        expr: |
+          histogram_quantile(0.95, 
+            rate(model_inference_latency_seconds_bucket[5m])
+          ) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+          component: onnx-runtime
+        annotations:
+          summary: "Model inference is slow"
+          description: "P95 model inference latency is {{ $value }}s (threshold: 0.5s)"
+      
+      # No Traffic
+      - alert: NoTraffic
+        expr: |
+          rate(request_count_total{endpoint="recommend"}[5m]) == 0
+        for: 5m
+        labels:
+          severity: warning
+          component: ml-api
+        annotations:
+          summary: "No recommendation requests received"
+          description: "API has not received any requests for 5 minutes"
+      
+      # High Memory Usage (if node_exporter is running)
+      - alert: HighMemoryUsage
+        expr: |
+          (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
+        for: 5m
+        labels:
+          severity: warning
+          component: infrastructure
+        annotations:
+          summary: "High memory usage"
+          description: "Memory usage is {{ $value }}% (threshold: 85%)"
+
+  - name: feature_drift_alerts
+    interval: 1m
+    rules:
+      # Feature Distribution Drift
+      - alert: FeatureDrift
+        expr: |
+          feature_drift_score > 0.3
+        for: 10m
+        labels:
+          severity: warning
+          component: ml-monitoring
+        annotations:
+          summary: "Feature drift detected"
+          description: "Feature distribution has drifted (score: {{ $value }})"
